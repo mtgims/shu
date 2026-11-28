@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.3 - 2026-11-28
+
+### Fixed
+- Android 14 and older: no more black band under the gesture bar, and a phone on its side
+  uses the whole screen beside the camera instead of being boxed away from it
+
+### Changed
+- The tab bar at the bottom of the phone layout is shorter, so the tabs sit closer to the
+  gesture bar instead of high above it
+- Driving mode on Android says what the volume buttons do once the screen goes dark (volume up
+  plays or pauses, volume down goes back 15 seconds)
+
 ## 0.8.2 - 2026-11-27
 
 ### New

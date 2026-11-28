@@ -2,6 +2,7 @@ import 'dart:math' show max, min;
 import 'dart:ui' show AppExitResponse, DisplayFeatureType;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'addons/addon_store.dart';
 import 'downloads/download_store.dart';
@@ -211,75 +212,93 @@ class AudiobooksApp extends StatelessWidget {
           themeMode: player.settings.themeMode,
           // Its player sheet leaves the rail's room ([PlayerSheet]).
           home: HomeShell(key: homeShellKey),
-          // The pages and rail read the full window size even while the mini window shows.
-          builder: (context, child) => MiniWindowFrame(
-            child: Builder(
-              builder: (context) => DesktopInput(
-                player: player,
-                navigator: navigatorKey,
-                onSearch: () {
-                  if (goToTab(1)) homeShellKey.currentState?.focusSearch();
-                },
-                onTab: goToTab,
-                // Wide windows keep the rail beside every page, not only the main screen. The pages
-                // span the whole window and leave the rail's width free ([RailInset]), so the
-                // full player can take the whole window without anything changing size: the rail fades
-                // out over it as it opens. (Shrinking the pages' area stretched the cover in flight.)
-                child: Stack(
-                  children: [
-                    // Pages leave the rail's width empty: while the rail fades for the full player,
-                    // this shows there instead of the window behind the app.
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Theme.of(context).colorScheme.surface,
-                      ),
+          // MaterialApp asks for a black navigation bar on every build: Android 14 and older paint it
+          // under the gesture bar (15+ ignores it). The style found at the bottom of the screen after
+          // each frame wins, so this region keeps the bar see-through; the rest is MaterialApp's.
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value:
+                (Theme.of(context).brightness == Brightness.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark)
+                    .copyWith(
+                      systemNavigationBarColor: Colors.transparent,
+                      systemNavigationBarDividerColor: Colors.transparent,
                     ),
-                    Positioned.fill(child: _lowBarsWhenShort(context, child!)),
-                    if (isWide(context))
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        child: ValueListenableBuilder(
-                          valueListenable: _player.opening,
-                          builder: (context, opening, rail) => opening == null
-                              ? rail!
-                              : IgnorePointer(
-                                  child: FadeTransition(
-                                    // Gone by halfway, so it never shows through the player.
-                                    opacity: ReverseAnimation(
-                                      CurvedAnimation(
-                                        parent: opening,
-                                        curve: const Interval(0, 0.5),
-                                      ),
-                                    ),
-                                    child: rail,
-                                  ),
-                                ),
-                          // On a tablet the player unfolds as a sheet over the whole window instead: the
-                          // rail fades the same way as it unfolds.
+            // The pages and rail read the full window size even while the mini window shows.
+            child: MiniWindowFrame(
+              child: Builder(
+                builder: (context) => DesktopInput(
+                  player: player,
+                  navigator: navigatorKey,
+                  onSearch: () {
+                    if (goToTab(1)) homeShellKey.currentState?.focusSearch();
+                  },
+                  onTab: goToTab,
+                  // Wide windows keep the rail beside every page, not only the main screen. The pages
+                  // span the whole window and leave the rail's width free ([RailInset]), so the
+                  // full player can take the whole window without anything changing size: the rail fades
+                  // out over it as it opens. (Shrinking the pages' area stretched the cover in flight.)
+                  child: Stack(
+                    children: [
+                      // Pages leave the rail's width empty: while the rail fades for the full player,
+                      // this shows there instead of the window behind the app.
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: Theme.of(context).colorScheme.surface,
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: _lowBarsWhenShort(context, child!),
+                      ),
+                      if (isWide(context))
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
                           child: ValueListenableBuilder(
-                            valueListenable: playerExpansion,
-                            builder: (context, out, rail) => out == 0
+                            valueListenable: _player.opening,
+                            builder: (context, opening, rail) => opening == null
                                 ? rail!
                                 : IgnorePointer(
-                                    child: Opacity(
-                                      opacity:
-                                          1 -
-                                          const Interval(0, 0.5).transform(out),
+                                    child: FadeTransition(
+                                      // Gone by halfway, so it never shows through the player.
+                                      opacity: ReverseAnimation(
+                                        CurvedAnimation(
+                                          parent: opening,
+                                          curve: const Interval(0, 0.5),
+                                        ),
+                                      ),
                                       child: rail,
                                     ),
                                   ),
-                            child: const Row(
-                              children: [
-                                _SideRail(),
-                                VerticalDivider(width: 1),
-                              ],
+                            // On a tablet the player unfolds as a sheet over the whole window instead: the
+                            // rail fades the same way as it unfolds.
+                            child: ValueListenableBuilder(
+                              valueListenable: playerExpansion,
+                              builder: (context, out, rail) => out == 0
+                                  ? rail!
+                                  : IgnorePointer(
+                                      child: Opacity(
+                                        opacity:
+                                            1 -
+                                            const Interval(
+                                              0,
+                                              0.5,
+                                            ).transform(out),
+                                        child: rail,
+                                      ),
+                                    ),
+                              child: const Row(
+                                children: [
+                                  _SideRail(),
+                                  VerticalDivider(width: 1),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

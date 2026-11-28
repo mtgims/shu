@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -97,10 +98,9 @@ class _DrivingScreenState extends State<DrivingScreen> {
     _touched();
   }
 
-  static void _showSystemBars() => SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.manual,
-    overlays: SystemUiOverlay.values,
-  );
+  // Back to edge to edge, as the app starts (MainActivity); "manual" would turn it off.
+  static void _showSystemBars() =>
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   @override
   Widget build(BuildContext context) {
@@ -297,6 +297,16 @@ class _DrivingScreenState extends State<DrivingScreen> {
                   },
                 ),
               ),
+              // Only Android hands the volume keys to the app (see [_volumeKey]).
+              if (Platform.isAndroid)
+                Text(
+                  'When the screen goes dark: volume up = play/pause, '
+                  'volume down = back 15 s',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),

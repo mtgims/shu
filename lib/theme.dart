@@ -114,6 +114,8 @@ ThemeData buildTheme(
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surfaceContainerLow,
       indicatorColor: scheme.primary.withValues(alpha: 0.22),
+      // Material 3's short bar: the default 80 dp left the tabs floating high above the gesture bar.
+      height: 64,
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: scheme.surfaceContainerLow,
