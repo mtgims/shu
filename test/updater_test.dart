@@ -72,6 +72,11 @@ void main() {
     );
   });
 
+  test('leftovers are tidied once per start, shared with an install', () {
+    // An install started early waits for the same tidy-up instead of racing a second one.
+    expect(identical(Updater.tidy(), Updater.tidy()), isTrue);
+  });
+
   group('desktop install', () {
     late Directory root;
     setUp(() async => root = await Directory.systemTemp.createTemp('shu'));

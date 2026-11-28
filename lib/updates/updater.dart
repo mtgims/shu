@@ -135,6 +135,8 @@ class Updater {
   }) async {
     final url = update.file!;
     if (!Platform.isAndroid) {
+      // Leftovers that can't be deleted don't stop the update; the next start tries again.
+      await tidy().catchError((Object _) {});
       final file = DesktopInstall.downloadFile(url.pathSegments.last);
       // Only the update being installed is kept (beside an AppImage, just its download).
       if (DesktopInstall.appImage == null && await file.parent.exists()) {
@@ -158,8 +160,13 @@ class Updater {
         'started';
   }
 
-  /// Desktop: what an earlier update left behind goes at the next start.
-  static Future<void> tidy() async {
+  static Future<void>? _tidied;
+
+  /// Desktop: what an earlier update left behind goes, once per start. [install] waits for it:
+  /// an update started before it ran (Settings, in Shu's first seconds) lost its download to it.
+  static Future<void> tidy() => _tidied ??= _tidy();
+
+  static Future<void> _tidy() async {
     if (enabled && (Platform.isLinux || Platform.isWindows)) {
       await DesktopInstall.tidy();
     }

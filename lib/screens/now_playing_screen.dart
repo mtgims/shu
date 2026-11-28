@@ -171,7 +171,7 @@ class NowPlayingScreen extends StatelessWidget {
                 entry: entry,
                 size: side,
                 heroTag: playerCoverTag,
-                flightShuttleBuilder: smallCoverInFlight,
+                flightShuttleBuilder: coverInFlight,
                 coverKey: coverKey,
                 away: coverAway,
                 overlay: _StatusBanner(player: player),
@@ -257,7 +257,7 @@ class NowPlayingScreen extends StatelessWidget {
             entry: entry,
             size: size,
             heroTag: playerCoverTag,
-            flightShuttleBuilder: smallCoverInFlight,
+            flightShuttleBuilder: coverInFlight,
             coverKey: coverKey,
             away: coverAway,
             // The status sits on the cover so it never pushes the controls down.
@@ -818,29 +818,68 @@ final _phone = Platform.isAndroid || Platform.isIOS;
 /// The cover that flies from the player bar into the player and back.
 const playerCoverTag = 'player-cover';
 
-/// The flying cover is the player bar's, already decoded, scaled: decoding bigger copies on the
-/// way stalls frames and flashes the placeholder. The sharp cover takes over on landing.
-Widget smallCoverInFlight(
+/// The flying cover starts as the player bar's copy, already decoded (a fresh decode would
+/// flash the placeholder on the first frame), then turns into the copy decoded at the player's
+/// size, so it stays sharp on the way; the player's own cover lands on that same copy.
+Widget coverInFlight(
   BuildContext context,
   Animation<double> animation,
   HeroFlightDirection direction,
   BuildContext fromHero,
   BuildContext toHero,
 ) {
-  final bar = direction == HeroFlightDirection.push ? fromHero : toHero;
-  final cover = (bar.widget as Hero).child as BookCover;
+  final push = direction == HeroFlightDirection.push;
+  final cover = ((push ? fromHero : toHero).widget as Hero).child as BookCover;
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  final small = BookCover.decodeWidthFor((cover.size ?? 56) * ratio);
+  final player = (push ? toHero : fromHero).findRenderObject();
+  final big = player is RenderBox && player.hasSize
+      ? BookCover.decodeWidthFor(player.size.width * ratio)
+      : small;
   // The flight is drawn above the pages, outside their Material: the placeholder's title needs
   // one for its text style.
   return Material(
     type: MaterialType.transparency,
-    child: BookCover(
-      title: cover.title,
-      url: cover.url,
-      radius: 12,
-      decodeWidth: BookCover.decodeWidthFor(
-        (cover.size ?? 56) * MediaQuery.devicePixelRatioOf(context),
-      ),
-    ),
+    // Back to the bar, the player's sharp copy is already decoded.
+    child: _FlightCover(cover: cover, first: push ? small : big, then: big),
+  );
+}
+
+class _FlightCover extends StatefulWidget {
+  const _FlightCover({
+    required this.cover,
+    required this.first,
+    required this.then,
+  });
+
+  final BookCover cover;
+  final int first;
+  final int then;
+
+  @override
+  State<_FlightCover> createState() => _FlightCoverState();
+}
+
+class _FlightCoverState extends State<_FlightCover> {
+  late int _width = widget.first;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.first != widget.then) {
+      // BookCover keeps the small picture until the sharp one is decoded.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _width = widget.then);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => BookCover(
+    title: widget.cover.title,
+    url: widget.cover.url,
+    radius: 12,
+    decodeWidth: _width,
   );
 }
 

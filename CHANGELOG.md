@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.4 - 2026-11-28
+
+### Fixed
+- Linux and Windows: updating from Settings in the first seconds after starting Shu failed with
+  a "No such file or directory" error and only worked on the second try
+- Computers: the cover stays sharp while it flies from the player bar into the player and back,
+  instead of going blurry on the way
+
 ## 0.8.3 - 2026-11-28
 
 ### Fixed
