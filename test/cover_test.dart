@@ -112,5 +112,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await show(tester, url);
     expect(find.byType(RawImage), findsOneWidget);
+    // An image is kept. Its write isn't awaited by the app: deleting the folder meanwhile
+    // failed now and then ("Directory not empty"). The write flushes to disk, which takes
+    // seconds while the full test run fills the disk with build caches.
+    final kept = await tester.runAsync(() async {
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(end)) {
+        final files = covers.listSync().map((f) => f.path);
+        if (files.isNotEmpty && !files.any((p) => p.endsWith('.tmp'))) {
+          return true;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      return false;
+    });
+    expect(kept, isTrue, reason: 'in the cache: ${covers.listSync()}');
   });
 }
