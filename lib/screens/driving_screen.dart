@@ -43,36 +43,24 @@ class _DrivingScreenState extends State<DrivingScreen> {
     super.initState();
     DownloadService.keepScreenOn(true);
     _idle = Timer(idle, _sleep);
-    HardwareKeyboard.instance.addHandler(_volumeKey);
   }
 
   /// While black, the volume keys work the player without looking: up plays or pauses, down goes
-  /// back 15 s. They change the volume again once the controls show.
-  bool _volumeKey(KeyEvent event) {
-    if (!_black) return false;
-    final key = event.logicalKey;
-    if (key != LogicalKeyboardKey.audioVolumeUp &&
-        key != LogicalKeyboardKey.audioVolumeDown) {
-      return false;
-    }
-    // Held keys and key-ups are taken too, so the volume doesn't move.
-    if (event is KeyDownEvent) {
-      final player = AppScope.of(context).player;
-      HapticFeedback.lightImpact();
-      if (key == LogicalKeyboardKey.audioVolumeUp) {
-        player.togglePlay();
-      } else {
-        player.rewind();
-      }
-    }
-    return true;
+  /// back 15 s (caught in MainActivity). They change the volume again once the controls show.
+  void _volumeKey(bool up) {
+    if (!mounted) return;
+    final player = AppScope.of(context).player;
+    HapticFeedback.lightImpact();
+    up ? player.togglePlay() : player.rewind();
   }
 
   @override
   void dispose() {
     _idle?.cancel();
-    HardwareKeyboard.instance.removeHandler(_volumeKey);
-    if (_black) _showSystemBars();
+    if (_black) {
+      DownloadService.volumeKeys(null);
+      _showSystemBars();
+    }
     DownloadService.screenBrightness(null);
     DownloadService.keepScreenOn(false);
     super.dispose();
@@ -81,6 +69,7 @@ class _DrivingScreenState extends State<DrivingScreen> {
   void _sleep() {
     if (!mounted) return;
     setState(() => _black = true);
+    DownloadService.volumeKeys(_volumeKey);
     // Nothing lit: the status and navigation bars go too.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     DownloadService.screenBrightness(dimmed);
@@ -93,6 +82,7 @@ class _DrivingScreenState extends State<DrivingScreen> {
 
   void _wake() {
     setState(() => _black = false);
+    DownloadService.volumeKeys(null);
     _showSystemBars();
     DownloadService.screenBrightness(null);
     _touched();

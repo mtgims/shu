@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -80,6 +81,11 @@ class MainActivity : AudioServiceActivity() {
                     }
                     result.success(null)
                 }
+                // Driving mode's black screen: the volume keys go to the player (dispatchKeyEvent).
+                "volumeKeys" -> {
+                    volumeKeys = if (call.arguments as Boolean) downloads else null
+                    result.success(null)
+                }
                 // Driving mode's black screen: the backlight low (null: back to the system's).
                 "screenBrightness" -> {
                     val value = (call.arguments as Number?)?.toFloat()
@@ -96,6 +102,24 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // Set while driving mode's screen is black.
+    private var volumeKeys: MethodChannel? = null
+
+    // Taken here, before the views: with a media session, the window hands volume keys to the
+    // session (the volume changes) before Flutter's key handlers can keep them.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val channel = volumeKeys
+        val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (channel == null || !(up || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            return super.dispatchKeyEvent(event)
+        }
+        // Held keys and key-ups are taken too, so the volume doesn't move.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            channel.invokeMethod("volumeKey", up)
+        }
+        return true
     }
 
     private fun connectivity() = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager

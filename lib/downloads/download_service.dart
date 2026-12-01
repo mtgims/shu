@@ -24,6 +24,8 @@ class DownloadService {
         onCancel();
       case 'network':
         onNetwork();
+      case 'volumeKey':
+        _onVolumeKey?.call(call.arguments as bool);
     }
   }
 
@@ -54,6 +56,20 @@ class DownloadService {
       await _channel.invokeMethod<void>('keepScreenOn', on);
     } on PlatformException catch (e) {
       debugPrint('Keep screen on: ${e.message}');
+    }
+  }
+
+  static ValueChanged<bool>? _onVolumeKey;
+
+  /// While [onKey] is set, the volume keys call it (true for up) instead of changing the volume
+  /// (driving mode's black screen). Android only.
+  static Future<void> volumeKeys(ValueChanged<bool>? onKey) async {
+    _onVolumeKey = onKey;
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('volumeKeys', onKey != null);
+    } on PlatformException catch (e) {
+      debugPrint('Volume keys: ${e.message}');
     }
   }
 

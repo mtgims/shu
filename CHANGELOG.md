@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5 - 2026-12-01
+
+### Fixed
+- Driving mode: once the screen goes dark, the volume buttons now play, pause and go back
+  instead of only changing the volume
+
 ## 0.8.4 - 2026-11-28
 
 ### Fixed
