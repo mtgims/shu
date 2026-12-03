@@ -593,7 +593,7 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
       _retries = 0;
       _loadingNote = null;
       unawaited(_player.pause());
-      status.value = PlayerStatus(PlayerPhase.error, message: _describe(e));
+      status.value = PlayerStatus(PlayerPhase.error, message: describe(e));
     }
   }
 
@@ -605,7 +605,7 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
     final rest = _alternatives.skip(1).toList();
     _loadingNote =
         'That version didn'
-        't play (${_describe(failure)}). Trying the next one…';
+        't play (${describe(failure)}). Trying the next one…';
     status.value = PlayerStatus(PlayerPhase.loading, message: _loadingNote);
     if (failed != null &&
         failed.chapterIndex == 0 &&
@@ -630,7 +630,7 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
       if (rest.isNotEmpty) return _tryNextVersion(e);
       _loadingNote = null;
       unawaited(_player.pause());
-      status.value = PlayerStatus(PlayerPhase.error, message: _describe(e));
+      status.value = PlayerStatus(PlayerPhase.error, message: describe(e));
     }
   }
 
@@ -805,12 +805,18 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
     }
     status.value = PlayerStatus(
       PlayerPhase.error,
-      message: 'Playback failed: ${_describe(error)}',
+      message: 'Playback failed: ${describe(error)}',
     );
   }
 
-  static String _describe(Object e) => switch (e) {
+  @visibleForTesting
+  static String describe(Object e) => switch (e) {
     AddonException(:final message) => message,
+    // mpv's words when the link can't be reached at all (its address is cut out).
+    PlayerException(:final message?)
+        when message.startsWith('Failed to open') =>
+      'Couldn\'t reach the server with the audio. It may be down, or this network may '
+          'block it: another network or a VPN may help.',
     PlayerException(:final message) =>
       message ?? 'The audio could not be played.',
     _ => e.toString(),

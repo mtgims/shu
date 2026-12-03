@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.6 - 2026-12-03
+
+### Changed
+- When the audio can't be reached at all, the error says so and suggests another network or
+  a VPN, instead of "Failed to open <link>"
+
 ## 0.8.5 - 2026-12-01
 
 ### Fixed
