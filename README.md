@@ -17,6 +17,14 @@ server, and add more sources with small JavaScript extensions.
 <a href="https://github.com/mtgims/shu/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/mtgims/shu?style=flat&color=e8b04a&label=latest"></a>
 <a href="LICENSE"><img alt="Licence" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-e8b04a?style=flat"></a>
 
+<br><br>
+
+<img src=".github/assets/screenshots/desktop-home.png" width="860" alt="Shu on a computer: Home with Continue listening, rows of books and the player bar">
+
+<img src=".github/assets/screenshots/phone-home.png" width="250" alt="Home on a phone">&nbsp;
+<img src=".github/assets/screenshots/phone-player.png" width="250" alt="The player on a phone">&nbsp;
+<img src=".github/assets/screenshots/phone-library.png" width="250" alt="The library on a phone">
+
 </div>
 
 ---
@@ -51,6 +59,8 @@ server, and add more sources with small JavaScript extensions.
 - Keyboard shortcuts: Space, ← →, Ctrl+F, Ctrl+1 to Ctrl+5 for the tabs
 - Media keys and desktop media widgets (MPRIS) on Linux
 - A mini player: the window shrinks to a small card you can keep on top of everything else
+
+<img src=".github/assets/screenshots/desktop-player.png" width="640" alt="The player on a computer, with the chapter list beside it">
 
 Light and dark themes, six accent colours and a pure black mode are under
 **Settings → Appearance**.
