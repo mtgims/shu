@@ -5,11 +5,13 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'addons/addon_store.dart';
 import 'app.dart';
 import 'downloads/download_store.dart';
+import 'extensions/host.dart';
 import 'library/library_store.dart';
 import 'peer/torrent_engine.dart';
 import 'player/audiobook_player.dart';
@@ -31,7 +33,7 @@ Future<void> main() async {
   // Here, not in createApp: tests build the app with in-memory settings and must keep them.
   DesktopPrefs.use();
   await MiniWindow.setUp();
-  final app = await createApp();
+  final app = await createApp(keepExtensionCache: true);
   runApp(app);
   // Off the startup path: cover cache upkeep, and extension updates (at most one small request
   // per extension a day).
@@ -82,7 +84,10 @@ Future<void> _checkExtensions(AudiobooksApp app) async {
 
 /// Sets up storage and the player. `systemControls: false` skips audio_service (background
 /// playback, lock screen and media keys), which the integration test does not need.
-Future<AudiobooksApp> createApp({bool systemControls = true}) async {
+Future<AudiobooksApp> createApp({
+  bool systemControls = true,
+  bool keepExtensionCache = false,
+}) async {
   // just_audio has no native Linux/Windows backend; media_kit (libmpv) provides one.
   JustAudioMediaKit.title = 'Shu';
   // Torrents can go quiet for a while as they find people to download from.
@@ -90,7 +95,17 @@ Future<AudiobooksApp> createApp({bool systemControls = true}) async {
   JustAudioMediaKit.ensureInitialized();
 
   final prefs = await SharedPreferences.getInstance();
-  final addons = await AddonStore.load(prefs);
+  final addons = await AddonStore.load(
+    prefs,
+    // Off in tests: they must not read or write the real cache folder.
+    host: keepExtensionCache
+        ? ExtensionHost(
+            keepIn: File(
+              '${(await getApplicationCacheDirectory()).path}/extension_cache.json',
+            ),
+          )
+        : null,
+  );
   final library = LibraryStore(prefs);
   // Torrent extensions play through it; finished or removed books may take their download.
   final torrents = addons.host.torrents = TorrentEngine(prefs);

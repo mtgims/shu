@@ -811,7 +811,7 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
 
   @visibleForTesting
   static String describe(Object e) => switch (e) {
-    AddonException(:final message) => message,
+    AddonException(:final message) => _withoutPage(message),
     // mpv's words when the link can't be reached at all (its address is cut out).
     PlayerException(:final message?)
         when message.startsWith('Failed to open') =>
@@ -821,6 +821,23 @@ class AudiobookPlayer extends BaseAudioHandler with SeekHandler {
       message ?? 'The audio could not be played.',
     _ => e.toString(),
   };
+
+  static final _webPage = RegExp(
+    r'<(!doctype|html|head|body)\b',
+    caseSensitive: false,
+  );
+
+  /// An extension may pass on a site's error page as its message ("HTTP 503 from x: <!DOCTYPE…").
+  static String _withoutPage(String message) {
+    final page = _webPage.firstMatch(message);
+    if (page == null) return message;
+    final what = message
+        .substring(0, page.start)
+        .trim()
+        .replaceFirst(RegExp(r':$'), '');
+    return 'A site this book needs sent an error page${what.isEmpty ? '' : ' ($what)'}. '
+        'It may be down for a while: try again in a few minutes.';
+  }
 
   bool _askedForNotifications = false;
 

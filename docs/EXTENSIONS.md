@@ -90,7 +90,7 @@ Extensions come in two kinds, and one extension can be both:
 | `await host.select(html, selector)` | `[{ text, html, attrs }]`, parsed by the app (fast) |
 | `await host.select(html, selector, fields)` | one object per match with just the named strings: `{ title: 'h2 a', link: 'h2 a@href', paras: ['p'] }` (`@attr` reads an attribute, `[…]` returns all matches, an empty selector means the match itself). Prefer this: one parse, one round trip |
 | `host.settings` | the user's settings object (defaults filled in) |
-| `await host.cache.get(key)` / `await host.cache.set(key, value, seconds)` | in-memory JSON cache that outlives the engine (cleared on app restart) |
+| `await host.cache.get(key)` / `await host.cache.set(key, value, seconds)` | JSON cache that outlives the engine; entries kept a day or longer (`seconds` ≥ 86400) also survive an app restart (Shu 0.8.7 and later) |
 | `await host.sleep(ms)` | |
 | `host.log(...)` | debug output |
 | `await host.torrent.files(magnet, options?)` | `[{ index, path, size }]`, once peers have sent the torrent's description (up to 45 s) |

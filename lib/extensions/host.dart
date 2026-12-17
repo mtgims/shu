@@ -1,18 +1,30 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
 import '../addons/backend.dart';
 import '../peer/torrent_engine.dart';
+import '../storage/atomic_file.dart';
+
+typedef _Entry = ({Object? value, DateTime expires});
 
 /// The work behind an extension's `host.*` calls. Parsing HTML here, in compiled Dart, is much
 /// faster than in the JS interpreter.
 class ExtensionHost {
-  ExtensionHost({http.Client? httpClient, this.toApp, this.torrents})
-    : _http = httpClient ?? http.Client();
+  ExtensionHost({
+    http.Client? httpClient,
+    this.toApp,
+    this.torrents,
+    File? keepIn,
+  }) : _http = httpClient ?? http.Client(),
+       _keepIn = keepIn {
+    if (keepIn != null) _restored = _restore(keepIn);
+  }
 
   /// Where the calls in [appOps] go instead, when set: an extension's isolate keeps its cache
   /// in the app's host, so it outlives the isolate, and torrents play in the app.
@@ -38,8 +50,63 @@ class ExtensionHost {
   /// Responses larger than this are cut off; no audiobook page or API reply comes close.
   static const _maxBody = 8 << 20;
 
-  final _cache = <String, ({Object? value, DateTime expires})>{};
+  final _cache = <String, _Entry>{};
   static const _maxCacheEntries = 1000;
+
+  /// Entries kept a day or longer, also saved to [_keepIn] so they outlive a restart: a book
+  /// being listened to shouldn't need a site that happens to be down after the app restarts.
+  /// Apart from [_cache], so a burst of searches can't push them out.
+  final _kept = <String, _Entry>{};
+  static const _maxKept = 200;
+  static const _keepFrom = 24 * 3600;
+  final File? _keepIn;
+  Future<void>? _restored;
+  Timer? _saveTimer;
+
+  Future<void> _restore(File file) async {
+    try {
+      final saved =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final now = DateTime.now();
+      for (final MapEntry(:key, value: e as Map) in saved.entries) {
+        final expires = DateTime.fromMillisecondsSinceEpoch(
+          e['expires'] as int,
+        );
+        // A value set while this was reading is newer: keep it.
+        if (expires.isAfter(now)) {
+          _kept.putIfAbsent(key, () => (value: e['value'], expires: expires));
+        }
+      }
+    } on Object {
+      // No file yet, or an unreadable one: it's a cache, start empty.
+    }
+  }
+
+  void _saveSoon() {
+    final file = _keepIn;
+    if (file == null) return;
+    _saveTimer ??= Timer(const Duration(seconds: 2), () async {
+      _saveTimer = null;
+      await _restored;
+      final now = DateTime.now();
+      try {
+        await file.parent.create(recursive: true);
+        await writeAtomically(
+          file,
+          jsonEncode({
+            for (final MapEntry(:key, value: e) in _kept.entries)
+              if (e.expires.isAfter(now))
+                key: {
+                  'value': e.value,
+                  'expires': e.expires.millisecondsSinceEpoch,
+                },
+          }),
+        );
+      } on Object catch (e) {
+        debugPrint('Could not save the extension cache: $e');
+      }
+    });
+  }
 
   /// The last parsed pages: extensions usually query the same page several times in a row.
   final _documents = <({String html, dom.Document doc})>[];
@@ -74,6 +141,7 @@ class ExtensionHost {
           args.elementAtOrNull(2) as Map?,
         );
       case 'cacheGet':
+        await _restored;
         return cacheGet(args[0] as String);
       case 'cacheSet':
         cacheSet(
@@ -249,21 +317,33 @@ class ExtensionHost {
   }
 
   Object? cacheGet(String key) {
-    final hit = _cache[key];
-    if (hit == null) return null;
-    if (hit.expires.isBefore(DateTime.now())) {
-      _cache.remove(key);
-      return null;
+    for (final map in [_cache, _kept]) {
+      final hit = map[key];
+      if (hit == null) continue;
+      if (hit.expires.isBefore(DateTime.now())) {
+        map.remove(key);
+        return null;
+      }
+      return hit.value;
     }
-    return hit.value;
+    return null;
   }
 
   void cacheSet(String key, Object? value, int seconds) {
-    _cache.remove(key);
-    _cache[key] = (
+    final entry = (
       value: value,
       expires: DateTime.now().add(Duration(seconds: seconds)),
     );
+    _cache.remove(key);
+    final wasKept = _kept.remove(key) != null;
+    if (_keepIn != null && seconds >= _keepFrom) {
+      _kept[key] = entry;
+      if (_kept.length > _maxKept) _kept.remove(_kept.keys.first);
+      _saveSoon();
+      return;
+    }
+    if (wasKept) _saveSoon();
+    _cache[key] = entry;
     if (_cache.length > _maxCacheEntries) _cache.remove(_cache.keys.first);
   }
 

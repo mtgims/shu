@@ -548,6 +548,9 @@ class _StatusBanner extends StatelessWidget {
                 children: [
                   Text(
                     status.message ?? '',
+                    // A long message must not push the card off the screen.
+                    maxLines: 6,
+                    overflow: TextOverflow.ellipsis,
                     style: status.phase == PlayerPhase.error
                         ? TextStyle(color: theme.colorScheme.error)
                         : null,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.7 - 2026-12-18
+
+### Fixed
+- A site that sends back an error page no longer fills the player with its code: the message
+  is one short line, and long messages no longer run off the top of the screen
+- What extensions keep for a day or longer is no longer lost when Shu restarts, so a book
+  you're listening to doesn't need its source site again after a restart
+
 ## 0.8.6 - 2026-12-03
 
 ### Changed
